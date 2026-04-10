@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="pt-BR" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quiz JavaScript</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Nunito', sans-serif; }
+    html, body { height: 100%; margin: 0; }
+
+    .quiz-bg {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 40%, #0f172a 100%);
+    }
+
+    .card-glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .option-btn {
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .option-btn:hover:not(.selected):not(.correct-answer):not(.wrong-answer) {
+      background: rgba(99, 102, 241, 0.25);
+      border-color: rgba(99, 102, 241, 0.6);
+      transform: translateY(-2px);
+    }
+    .option-btn.selected {
+      background: rgba(99, 102, 241, 0.3);
+      border-color: #6366f1;
+    }
+    .correct-answer {
+      background: rgba(34, 197, 94, 0.25) !important;
+      border-color: #22c55e !important;
+    }
+    .wrong-answer {
+      background: rgba(239, 68, 68, 0.2) !important;
+      border-color: #ef4444 !important;
+    }
+
+    .progress-fill {
+      transition: width 0.5s ease;
+    }
+
+    .fade-in {
+      animation: fadeIn 0.4s ease forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .pulse-glow {
+      animation: pulseGlow 2s ease-in-out infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 20px rgba(99,102,241,0.3); }
+      50% { box-shadow: 0 0 40px rgba(99,102,241,0.6); }
+    }
+
+    .confetti-piece {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      animation: confettiFall 3s ease-out forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(500px) rotate(720deg); opacity: 0; }
+    }
+
+    pre.code-block {
+      background: rgba(0,0,0,0.4);
+      border-radius: 10px;
+      padding: 14px 18px;
+      overflow-x: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    pre.code-block .keyword { color: #c084fc; }
+    pre.code-block .string { color: #34d399; }
+    pre.code-block .number { color: #f59e0b; }
+    pre.code-block .comment { color: #64748b; }
+    pre.code-block .func { color: #60a5fa; }
+
+    .score-circle {
+      width: 160px; height: 160px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+    .score-circle::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      padding: 4px;
+      background: conic-gradient(var(--score-color) var(--score-pct), rgba(255,255,255,0.1) 0);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="quiz-bg h-full overflow-auto">
+  <div id="app" class="w-full min-h-full flex items-center justify-center p-4"><!-- TELA INICIAL -->
+   <div id="screen-welcome" class="fade-in w-full max-w-lg text-center">
+    <div class="text-6xl mb-6">
+     🚀
+    </div>
+    <h1 id="main-title" class="text-3xl md:text-4xl font-900 text-white mb-3">Quiz de JavaScript</h1>
+    <p id="main-subtitle" class="text-indigo-300 text-lg mb-8">Teste seus conhecimentos!</p>
+    <div class="card-glass rounded-2xl p-6 mb-6"><label for="nameInput" class="block text-left text-sm font-700 text-indigo-300 mb-2"> <i data-lucide="user" style="width:16px;height:16px;display:inline;vertical-align:middle;margin-right:4px;"></i> Qual é o seu nome? </label> <input id="nameInput" type="text" placeholder="Digite seu nome aqui..." class="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/40 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30 text-lg">
+     <p id="nameError" class="text-red-400 text-sm mt-2 hidden">Por favor, digite seu nome para começar!</p>
+    </div><button id="btnStart" onclick="startQuiz()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-700 text-lg py-4 rounded-xl transition-all hover:scale-[1.02] active:scale-95 pulse-glow"> Começar o Quiz! 🎯 </button>
+    <div class="mt-6 flex justify-center gap-6 text-sm text-white/40"><span>📝 10 questões</span> <span>⏱️ Sem limite de tempo</span> <span>🏆 Nota de 0 a 100</span>
+    </div>
+   </div><!-- TELA QUIZ -->
+   <div id="screen-quiz" class="fade-in w-full max-w-2xl hidden">
+    <div class="flex items-center justify-between mb-4"><span id="questionCounter" class="text-indigo-300 font-700 text-sm"></span> <span id="scoreDisplay" class="text-emerald-400 font-700 text-sm">✅ 0 acertos</span>
+    </div>
+    <div class="w-full bg-white/10 rounded-full h-3 mb-6 overflow-hidden">
+     <div id="progressBar" class="progress-fill h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full" style="width:0%"></div>
+    </div>
+    <div class="card-glass rounded-2xl p-6 md:p-8">
+     <div id="questionTopic" class="inline-block bg-indigo-500/20 text-indigo-300 text-xs font-700 px-3 py-1 rounded-full mb-4"></div>
+     <div id="attemptsBar" class="flex items-center gap-2 mb-4 text-sm text-white/70"><span>Tentativas:</span>
+      <div id="attemptsDisplay" class="flex gap-1"></div>
+     </div>
+     <h2 id="questionText" class="text-xl md:text-2xl font-800 text-white mb-4 leading-relaxed"></h2>
+     <div id="syntaxBox" class="hidden bg-blue-500/10 border border-blue-500/30 rounded-lg p-4 mb-5">
+      <div class="text-xs font-700 text-blue-300 mb-2">
+       💡 DICA - Sintaxe Básica:
+      </div>
+      <pre id="syntaxContent" class="code-block" style="margin:0;"></pre>
+     </div>
+     <div id="codeSnippet" class="mb-5"></div>
+     <div id="optionsContainer" class="space-y-3"></div>
+     <div id="feedbackArea" class="hidden mt-5 p-4 rounded-xl text-sm"></div><button id="btnNext" onclick="nextQuestion()" class="hidden mt-5 w-full bg-indigo-600 hover:bg-indigo-500 text-white font-700 py-3 rounded-xl transition-all hover:scale-[1.02] active:scale-95"> Próxima Questão → </button>
+    </div>
+   </div><!-- TELA RESULTADO -->
+   <div id="screen-result" class="fade-in w-full max-w-lg text-center hidden">
+    <div id="confettiContainer" class="fixed inset-0 pointer-events-none overflow-hidden"></div>
+    <h2 class="text-2xl font-800 text-white mb-2">Resultado Final</h2>
+    <p id="resultName" class="text-indigo-300 text-lg mb-6"></p>
+    <div class="flex justify-center mb-6">
+     <div class="score-circle" id="scoreCircle">
+      <div class="text-center"><span id="scoreNumber" class="text-5xl font-900 text-white"></span> <span class="text-white/50 text-lg">/100</span>
+      </div>
+     </div>
+    </div>
+    <div id="resultMessage" class="card-glass rounded-2xl p-5 mb-6 text-white"></div>
+    <div class="grid grid-cols-3 gap-3 mb-6">
+     <div class="card-glass rounded-xl p-4 text-center">
+      <div class="text-2xl font-900 text-emerald-400" id="statCorrect">
+       0
+      </div>
+      <div class="text-xs text-white/50 mt-1">
+       Acertos
+      </div>
+     </div>
+     <div class="card-glass rounded-xl p-4 text-center">
+      <div class="text-2xl font-900 text-red-400" id="statWrong">
+       0
+      </div>
+      <div class="text-xs text-white/50 mt-1">
+       Erros
+      </div>
+     </div>
+     <div class="card-glass rounded-xl p-4 text-center">
+      <div class="text-2xl font-900 text-indigo-400" id="statPct">
+       0%
+      </div>
+      <div class="text-xs text-white/50 mt-1">
+       Aproveitamento
+      </div>
+     </div>
+    </div><button onclick="restartQuiz()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-700 py-4 rounded-xl transition-all hover:scale-[1.02] active:scale-95"> 🔄 Tentar Novamente </button>
+   </div>
+  </div>
+  <script>
+const questions = [
+  {
+    topic: "for + if",
+    text: "Qual é o gabarito para mostrar todos os números pares de 1 até 10 com for?",
+    correct: 0,
+    options: [
+      `for (let i = 1; i <= 10; i++) {
+  if (i % 2 === 0) {
+    console.log(i);
+  }
+}`,
+      `for (let i = 0; i < 10; i++) {
+  console.log(i);
+}`,
+      `for (let i = 1; i <= 10; i++) {
+  console.log(i * 2);
+}`,
+      `while (i <= 10) {
+  console.log(i);
+}`,
+      `if (i % 2 === 0) {
+  console.log(i);
+}`
+    ],
+    explanation: '<b>✅ Gabarito Oficial:</b><br><code style="background:rgba(0,0,0,0.3);padding:6px 10px;border-radius:4px;display:block;font-size:12px;font-family:monospace;margin:8px 0;white-space:pre-wrap;">for (let i = 1; i <= 10; i++) {<br>&nbsp;&nbsp;if (i % 2 === 0) {<br>&nbsp;&nbsp;&nbsp;&nbsp;console.log(i);<br>&nbsp;&nbsp;}<br>}</code><br><b>Explicação:</b> Use um for de 1 a 10. Para cada número, verifique com if se i % 2 === 0 (resto 0 = par). Resultado: 2, 4, 6, 8, 10'
+  },
+  {
+    topic: "if...else",
+    text: "Qual é o gabarito para verificar se idade >= 18 com if...else?",
+    correct: 0,
+    options: [
+      `let idade = 20;
+if (idade >= 18) {
+  console.log("Maior de idade");
+} else {
+  console.log("Menor de idade");
+}`,
+      `if (idade >= 18) {
+  console.log("Menor de idade");
+} else {
+  console.log("Maior de idade");
+}`,
+      `let idade = 20;
+if (idade > 18) {
+  console.log("Maior de idade");
+}`,
+      `if (idade == 18) {
+  console.log("Maior de idade");
+}`,
+      `if (idade = 18) {
+  console.log("Maior de idade");
+}`
+    ],
+    explanation: '<b>✅ Gabarito Oficial:</b><br><code style="background:rgba(0,0,0,0.3);padding:6px 10px;border-radius:4px;display:block;font-size:12px;font-family:monospace;margin:8px 0;white-space:pre-wrap;">let idade = 20;<br><br>if (idade >= 18) {<br>&nbsp;&nbsp;console.log("Maior de idade");<br>} else {<br>&nbsp;&nbsp;console.log("Menor de idade");<br>}</code><br><b>Explicação:</b> Use >= para incluir 18. A condição usa if...else para dois caminhos.'
+  },
+  {
+    topic: "for",
+    text: "Qual é o gabarito para somar os números de 1 até 5?",
+    correct: 1,
+    options: [
+      `for (let i = 1; i <= 5; i++) {
+  console.log(i);
+}`,
+      `let soma = 0;
+for (let i = 1; i <= 5; i++) {
+  soma += i;
+}
+console.log(soma);`,
+      `let soma = 0;
+for (let i = 0; i < 5; i++) {
+  soma = i;
+}
+console.log(soma);`,
+      `let soma = 1 + 2 + 3 + 4 + 5;
+console.log(soma);`,
+      `let soma = 5;
+console.log(soma);`
+    ],
+    explanation: '<b>✅ Gabarito Oficial:</b><br><code style="background:rgba(0,0,0,0.3);padding:6px 10px;border-radius:4px;display:block;font-size:12px;font-family:monospace;margin:8px 0;white-space:pre-wrap;">let soma = 0;<br><br>for (let i = 1; i <= 5; i++) {<br>&nbsp;&nbsp;soma += i;<br>}<br><br>console.log(soma);</code><br><b>Resultado: 15</b> (1+2+3+4+5 = 15). Use += para acumular valores.'
+  },
+  {
+    topic: "for",
+    text: "Qual é o gabarito para mostrar a tabuada do 7?",
+    correct: 2,
+    options: [
+      `for (let i = 1; i <= 10; i++) {
+  console.log(i);
+}`,
+      `for (let i = 1; i <= 7; i++) {
+  console.log(\`7 x \${i} = \${7 + i}\`);
+}`,
+      `for (let i = 1; i <= 10; i++) {
+  console.log(\`7 x \${i} = \${7 * i}\`);
+}`,
+      `for (let i = 7; i <= 70; i += 7) {
+  console.log(i);
+}`,
+      `let x = 7;
+console.log(x * 10);`
+    ],
+    explanation: '<b>✅ Gabarito Oficial:</b><br><code style="background:rgba(0,0,0,0.3);padding:6px 10px;border-radius:4px;display:block;font-size:12px;font-family:monospace;margin:8px 0;white-space:pre-wrap;">for (let i = 1; i <= 10; i++) {<br>&nbsp;&nbsp;console.log(`7 x ${i} = ${7 * i}`);<br>}</code><br><b>Nota:</b> Use template literals (crases) com `${variável}` e multiplicação (*).'
+  },
+  {
+    topic: "while",
+    text: "Qual é o gabarito para contar de 1 até 5 com while?",
+    correct: 1,
+    options: [
+      `let i = 1;
+while (i < 5) {
+  console.log(i);
+}`,
+      `let i = 1;
+while (i <= 5) {
+  console.log(i);
+  i++;
+}`,
+      `while (i = 1; i <= 5; i++) {
+  console.log(i);
+}`,
+      `let i = 0;
+while (i <= 5) {
+  console.log(i);
+  i++;
+}`,
+      `while (console.log(i); i <= 5; i++) {
+  let i = 1;
+}`
+    ],
+    explanation: '<b>✅ Gabarito Oficial:</b><br><code style="background:rgba(0,0,0,0.3);padding:6px 10px;border-radius:4px;display:block;font-size:12px;font-family:monospace;margin:8px 0;white-space:pre-wrap;">let i = 1;<br><br>while (i <= 5) {<br>&nbsp;&nbsp;console.log(i);<br>&nbsp;&nbsp;i++;<br>}</code><br><b>Nota:</b> SEMPRE incremente a variável (i++) senão fica em loop infinito!'
+  },
+  {
+    topic: "if + else if + else",
+    text: "Qual é o gabarito para classificar nota: A (90+), B (80+), C (70+), F (abaixo de 70)?",
+    correct: 2,
+    options: [
+      `if (nota >= 90) {
+  console.log("A");
+} else if (nota >= 80) {
+  console.log("B");
+} else {
+  console.log("F");
+}`,
+      `if (nota >= 90) console.log("A");
+else if (nota >= 80) console.log("B");
+else if (nota >= 70) console.log("C");
+else console.log("F");`,
+      `if (nota >= 90) {
+  console.log("A");
+} else if (nota >= 80) {
+  console.log("B");
+} else if (nota >= 70) {
+  console.log("C");
+} else {
+  console.log("F");
+}`,
+      `if (nota > 90) {
+  console.log("A");
+} else if (nota > 80) {
+  console.log("B");
+} else if (nota > 70) {
+  console.log("C");
+} else {
+  console.log("F");
+}`,
+      `if (nota == 90) {
+  console.log("A");
+}
+if (nota == 80) {
+  console.log("B");
+}
+if (nota == 70) {
+  console.log("C");
+} else {
+  console.log("F");
+}`
+    ],
+    explanation: '<b>✅ Gabarito Oficial:</b><br><code style="background:rgba(0,0,0,0.3);padding:6px 10px;border-radius:4px;display:block;font-size:12px;font-family:monospace;margin:8px 0;white-space:pre-wrap;">if (nota >= 90) {<br>&nbsp;&nbsp;console.log("A");<br>} else if (nota >= 80) {<br>&nbsp;&nbsp;console.log("B");<br>} else if (nota >= 70) {<br>&nbsp;&nbsp;console.log("C");<br>} else {<br>&nbsp;&nbsp;console.log("F");<br>}</code><br><b>Nota:</b> Use else if para múltiplas condições encadeadas. Use >= (maior ou igual).'
+  },
+  {
+    topic: "for + if",
+    text: "Qual é o gabarito para contar de 1 até 10 quantos números são divisíveis por 3?",
+    correct: 1,
+    options: [
+      `let contador = 0;
+for (let i = 1; i <= 10; i++) {
+  if (i % 3 == 0) {
+    console.log(i);
+  }
+}`,
+      `let contador = 0;
+for (let i = 1; i <= 10; i++) {
+  if (i % 3 === 0) {
+    contador++;
+  }
+}
+console.log(contador);`,
+      `let contador = 0;
+for (let i = 1; i < 10; i++) {
+  if (i % 3 === 0) {
+    contador++;
+  }
+}
+console.log(contador);`,
+      `for (let i = 1; i <= 10; i++) {
+  console.log(i % 3);
+}`,
+      `let contador = 3;
+console.log(contador);`
+    ],
+    explanation: '<b>✅ Gabarito Oficial:</b><br><code style="background:rgba(0,0,0,0.3);padding:6px 10px;border-radius:4px;display:block;font-size:12px;font-family:monospace;margin:8px 0;white-space:pre-wrap;">let contador = 0;<br><br>for (let i = 1; i <= 10; i++) {<br>&nbsp;&nbsp;if (i % 3 === 0) {<br>&nbsp;&nbsp;&nbsp;&nbsp;contador++;<br>&nbsp;&nbsp;}<br>}<br><br>console.log(contador);</code><br><b>Resultado: 3</b> (números divisíveis por 3: 3, 6, 9). Use contador++ para acumular.'
+  },
+  {
+    topic: "for",
+    text: "Qual é o gabarito para imprimir números de 10 até 1 com for?",
+    correct: 0,
+    options: [
+      `for (let i = 10; i >= 1; i--) {
+  console.log(i);
+}`,
+      `for (let i = 1; i <= 10; i++) {
+  console.log(i);
+}`,
+      `for (let i = 10; i < 1; i--) {
+  console.log(i);
+}`,
+      `for (let i = 10; i > 0; i++) {
+  console.log(i);
+}`,
+      `for (let i = 0; i <= 10; i--) {
+  console.log(i);
+}`
+    ],
+    explanation: '<b>✅ Gabarito Oficial:</b><br><code style="background:rgba(0,0,0,0.3);padding:6px 10px;border-radius:4px;display:block;font-size:12px;font-family:monospace;margin:8px 0;white-space:pre-wrap;">for (let i = 10; i >= 1; i--) {<br>&nbsp;&nbsp;console.log(i);<br>}</code><br><b>Resultado: 10, 9, 8, 7, 6, 5, 4, 3, 2, 1</b>. Use i-- para decrementar e >= para "maior ou igual".'
+  },
+  {
+    topic: "while + if",
+    text: "Qual é o gabarito para imprimir números ímpares de 1 até 10 com while?",
+    correct: 0,
+    options: [
+      `let i = 1;
+while (i <= 10) {
+  if (i % 2 !== 0) {
+    console.log(i);
+  }
+  i++;
+}`,
+      `while (i <= 10) {
+  console.log(i);
+  i++;
+}`,
+      `let i = 1;
+while (i % 2 !== 0) {
+  console.log(i);
+  i++;
+}`,
+      `let i = 0;
+while (i < 10) {
+  if (i % 2 === 1) {
+    console.log(i);
+  }
+}`,
+      `for (let i = 1; i <= 10; i++) {
+  if (i % 2 !== 0) {
+    console.log(i);
+  }
+}`
+    ],
+    explanation: '<b>✅ Gabarito Oficial:</b><br><code style="background:rgba(0,0,0,0.3);padding:6px 10px;border-radius:4px;display:block;font-size:12px;font-family:monospace;margin:8px 0;white-space:pre-wrap;">let i = 1;<br><br>while (i <= 10) {<br>&nbsp;&nbsp;if (i % 2 !== 0) {<br>&nbsp;&nbsp;&nbsp;&nbsp;console.log(i);<br>&nbsp;&nbsp;}<br>&nbsp;&nbsp;i++;<br>}</code><br><b>Resultado: 1, 3, 5, 7, 9</b>. Use !== para "diferente de". Não esqueça o i++!'
+  },
+  {
+    topic: "for",
+    text: "Qual é o gabarito para multiplicar todos os números de 1 até 4?",
+    correct: 1,
+    options: [
+      `let resultado = 0;
+for (let i = 1; i <= 4; i++) {
+  resultado += i;
+}
+console.log(resultado);`,
+      `let resultado = 1;
+for (let i = 1; i <= 4; i++) {
+  resultado *= i;
+}
+console.log(resultado);`,
+      `let resultado = 1 * 2 * 3 * 4;
+console.log(resultado);`,
+      `let resultado = 1;
+for (let i = 1; i <= 4; i++) {
+  resultado += i;
+}
+console.log(resultado);`,
+      `for (let i = 1; i <= 4; i++) {
+  console.log(i * i);
+}`
+    ],
+    explanation: '<b>✅ Gabarito Oficial:</b><br><code style="background:rgba(0,0,0,0.3);padding:6px 10px;border-radius:4px;display:block;font-size:12px;font-family:monospace;margin:8px 0;white-space:pre-wrap;">let resultado = 1;<br><br>for (let i = 1; i <= 4; i++) {<br>&nbsp;&nbsp;resultado *= i;<br>}<br><br>console.log(resultado);</code><br><b>Resultado: 24</b> (1×2×3×4 = 24). Use *= para multiplicação acumulada. Comece com 1, não 0!'
+  }
+];
+
+let playerName = '';
+let currentQ = 0;
+let score = 0;
+let answered = false;
+let shuffledQuestions = [];
+let maxAttempts = 3;
+let currentAttempts = 0;
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startQuiz() {
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) {
+    document.getElementById('nameError').classList.remove('hidden');
+    document.getElementById('nameInput').focus();
+    return;
+  }
+  playerName = name;
+  currentQ = 0;
+  score = 0;
+  answered = false;
+  shuffledQuestions = shuffleArray(questions);
+  document.getElementById('screen-welcome').classList.add('hidden');
+  document.getElementById('screen-quiz').classList.remove('hidden');
+  document.getElementById('screen-result').classList.add('hidden');
+  showQuestion();
+}
+
+function showQuestion() {
+  answered = false;
+  currentAttempts = 0;
+  const q = shuffledQuestions[currentQ];
+  document.getElementById('questionCounter').textContent = `Questão ${currentQ + 1} de ${shuffledQuestions.length}`;
+  document.getElementById('scoreDisplay').textContent = `✅ ${score} acerto${score !== 1 ? 's' : ''}`;
+  document.getElementById('progressBar').style.width = `${((currentQ) / shuffledQuestions.length) * 100}%`;
+  document.getElementById('questionTopic').textContent = q.topic;
+  document.getElementById('questionText').textContent = q.text;
+
+  // Mostrar sintaxe se existir
+  const syntaxBox = document.getElementById('syntaxBox');
+  if (q.syntax) {
+    document.getElementById('syntaxContent').innerHTML = q.syntax;
+    syntaxBox.classList.remove('hidden');
+  } else {
+    syntaxBox.classList.add('hidden');
+  }
+
+  // Atualizar barra de tentativas
+  const attemptsDisplay = document.getElementById('attemptsDisplay');
+  attemptsDisplay.innerHTML = '';
+  for (let i = 0; i < maxAttempts; i++) {
+    const heart = document.createElement('span');
+    heart.textContent = i < maxAttempts - currentAttempts ? '❤️' : '🖤';
+    heart.className = 'text-lg';
+    attemptsDisplay.appendChild(heart);
+  }
+
+  const codeArea = document.getElementById('codeSnippet');
+  if (q.code) {
+    codeArea.innerHTML = `<pre class="code-block">${q.code}</pre>`;
+    codeArea.classList.remove('hidden');
+  } else {
+    codeArea.classList.add('hidden');
+  }
+
+  const container = document.getElementById('optionsContainer');
+  container.innerHTML = '';
+
+  // Questão de múltipla escolha
+  q.options.forEach((opt, idx) => {
+    const letter = ['A', 'B', 'C', 'D', 'E'][idx];
+    const btn = document.createElement('button');
+    btn.className = 'option-btn w-full text-left border border-white/15 rounded-xl px-5 py-4 flex items-start gap-4 text-white';
+    const codeFormatted = opt.replace(/\n/g, '<br>');
+    btn.innerHTML = `<span class="flex-shrink-0 w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center font-800 text-sm text-indigo-300 mt-1">${letter}</span><span class="font-600 whitespace-pre-wrap" style="font-family: 'Courier New', monospace; font-size: 13px; line-height: 1.6;">${codeFormatted}</span>`;
+    btn.onclick = () => selectAnswer(idx, btn);
+    container.appendChild(btn);
+  });
+
+  document.getElementById('feedbackArea').classList.add('hidden');
+  document.getElementById('btnNext').classList.add('hidden');
+}
+
+function checkCodeAnswer() {
+  if (answered) return;
+
+  const q = shuffledQuestions[currentQ];
+  const userAnswer = document.getElementById('codeAnswerInput').value.trim();
+  const textarea = document.getElementById('codeAnswerInput');
+  const submitBtn = textarea.nextElementSibling;
+
+  const feedback = document.getElementById('feedbackArea');
+  feedback.classList.remove('hidden');
+
+  // Verifica se a resposta está correta usando validação estrutural
+  let isCorrect = false;
+  
+  // Tenta match com expectedAnswer (método antigo)
+  const normalized = normalizeCode(userAnswer);
+  for (let acceptedAnswer of q.expectedAnswer) {
+    const normalizedExpected = normalizeCode(acceptedAnswer);
+    if (normalized === normalizedExpected) {
+      isCorrect = true;
+      break;
+    }
+  }
+  
+  // Se não achou match exato, valida a estrutura
+  if (!isCorrect) {
+    isCorrect = validateCodeStructure(userAnswer, q.topic);
+  }
+
+  if (isCorrect) {
+    answered = true;
+    score++;
+    textarea.style.borderColor = '#22c55e';
+    textarea.style.background = 'rgba(34, 197, 94, 0.15)';
+    feedback.className = 'mt-5 p-4 rounded-xl text-sm bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
+    feedback.innerHTML = `<b>✅ Correto!</b> ${q.explanation}`;
+    submitBtn.disabled = true;
+    textarea.disabled = true;
+
+    const nextBtn = document.getElementById('btnNext');
+    nextBtn.classList.remove('hidden');
+    nextBtn.textContent = currentQ === shuffledQuestions.length - 1 ? 'Ver Resultado 🏆' : 'Próxima Questão →';
+  } else {
+    // Errou - perde um coração
+    currentAttempts++;
+    
+    // Atualizar tentativas (corações)
+    const attemptsDisplay = document.getElementById('attemptsDisplay');
+    attemptsDisplay.innerHTML = '';
+    for (let i = 0; i < maxAttempts; i++) {
+      const heart = document.createElement('span');
+      heart.textContent = i < maxAttempts - currentAttempts ? '❤️' : '🖤';
+      heart.className = 'text-lg';
+      attemptsDisplay.appendChild(heart);
+    }
+
+    textarea.style.borderColor = '#ef4444';
+    textarea.style.background = 'rgba(239, 68, 68, 0.15)';
+
+    if (currentAttempts >= maxAttempts) {
+      // Game Over nesta questão
+      answered = true;
+      submitBtn.disabled = true;
+      textarea.disabled = true;
+      feedback.className = 'mt-5 p-4 rounded-xl text-sm bg-red-500/15 border border-red-500/30 text-red-300';
+      feedback.innerHTML = `<b>❌ Fim de tentativas!</b> ${q.explanation}<br><br><b>Resposta correta:</b><br><code style="background:rgba(0,0,0,0.3);padding:6px 10px;border-radius:4px;display:inline-block;font-size:12px;margin-top:8px;font-family:monospace">${q.expectedAnswer[0]}</code>`;
+
+      const nextBtn = document.getElementById('btnNext');
+      nextBtn.classList.remove('hidden');
+      nextBtn.textContent = currentQ === shuffledQuestions.length - 1 ? 'Ver Resultado 🏆' : 'Próxima Questão →';
+    } else {
+      // Ainda tem tentativas - só explica o conceito
+      const tentativasRestantes = maxAttempts - currentAttempts;
+      feedback.className = 'mt-5 p-4 rounded-xl text-sm bg-yellow-500/15 border border-yellow-500/30 text-yellow-300';
+      feedback.innerHTML = `<b>⚠️ Errado!</b> ${q.explanation}<br><br>Você tem mais ${tentativasRestantes} tentativa${tentativasRestantes !== 1 ? 's' : ''}. Tente de novo! 💪`;
+      
+      // Limpar textarea para nova tentativa
+      textarea.value = '';
+      textarea.focus();
+    }
+  }
+
+  document.getElementById('scoreDisplay').textContent = `✅ ${score} acerto${score !== 1 ? 's' : ''}`;
+}
+
+function selectAnswer(idx, btn) {
+  if (answered) return;
+  const q = shuffledQuestions[currentQ];
+  const allBtns = document.querySelectorAll('.option-btn');
+
+  if (idx === q.correct) {
+    // Resposta CORRETA
+    answered = true;
+    allBtns.forEach(b => { b.style.pointerEvents = 'none'; });
+    score++;
+    btn.classList.add('correct-answer');
+    
+    const feedback = document.getElementById('feedbackArea');
+    feedback.classList.remove('hidden');
+    feedback.className = 'mt-5 p-4 rounded-xl text-sm bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
+    feedback.innerHTML = `<b>✅ Correto!</b> ${q.explanation}`;
+
+    document.getElementById('scoreDisplay').textContent = `✅ ${score} acerto${score !== 1 ? 's' : ''}`;
+
+    const nextBtn = document.getElementById('btnNext');
+    nextBtn.classList.remove('hidden');
+    nextBtn.textContent = currentQ === shuffledQuestions.length - 1 ? 'Ver Resultado 🏆' : 'Próxima Questão →';
+  } else {
+    // Resposta ERRADA
+    currentAttempts++;
+    btn.classList.add('wrong-answer');
+    
+    // Atualizar tentativas
+    const attemptsDisplay = document.getElementById('attemptsDisplay');
+    attemptsDisplay.innerHTML = '';
+    for (let i = 0; i < maxAttempts; i++) {
+      const heart = document.createElement('span');
+      heart.textContent = i < maxAttempts - currentAttempts ? '❤️' : '🖤';
+      heart.className = 'text-lg';
+      attemptsDisplay.appendChild(heart);
+    }
+
+    const feedback = document.getElementById('feedbackArea');
+    feedback.classList.remove('hidden');
+
+    if (currentAttempts >= maxAttempts) {
+      // GAME OVER - mostra resposta correta
+      answered = true;
+      allBtns.forEach(b => { b.style.pointerEvents = 'none'; });
+      allBtns[q.correct].classList.add('correct-answer');
+      
+      feedback.className = 'mt-5 p-4 rounded-xl text-sm bg-red-500/15 border border-red-500/30 text-red-300';
+      feedback.innerHTML = `<b>❌ Fim de tentativas!</b> ${q.explanation}<br><br><b>Resposta correta:</b> ${q.options[q.correct]}`;
+
+      const nextBtn = document.getElementById('btnNext');
+      nextBtn.classList.remove('hidden');
+      nextBtn.textContent = currentQ === shuffledQuestions.length - 1 ? 'Ver Resultado 🏆' : 'Próxima Questão →';
+    } else {
+      // Ainda tem tentativas - SÓ mostra que errou
+      const tentativasRestantes = maxAttempts - currentAttempts;
+      feedback.className = 'mt-5 p-4 rounded-xl text-sm bg-yellow-500/15 border border-yellow-500/30 text-yellow-300';
+      feedback.innerHTML = `<b>⚠️ Errado!</b> Você tem mais ${tentativasRestantes} tentativa${tentativasRestantes !== 1 ? 's' : ''}. Tente de novo! 💪`;
+    }
+  }
+}
+
+function nextQuestion() {
+  currentQ++;
+  if (currentQ >= shuffledQuestions.length) {
+    showResult();
+  } else {
+    showQuestion();
+  }
+}
+
+function showResult() {
+  document.getElementById('screen-quiz').classList.add('hidden');
+  const resultScreen = document.getElementById('screen-result');
+  resultScreen.classList.remove('hidden');
+
+  const finalScore = Math.round((score / shuffledQuestions.length) * 100);
+  const wrong = shuffledQuestions.length - score;
+
+  document.getElementById('resultName').textContent = `Parabéns, ${playerName}! 🎉`;
+  document.getElementById('scoreNumber').textContent = finalScore;
+  document.getElementById('statCorrect').textContent = score;
+  document.getElementById('statWrong').textContent = wrong;
+  document.getElementById('statPct').textContent = `${finalScore}%`;
+
+  const circle = document.getElementById('scoreCircle');
+  let color = '#ef4444';
+  if (finalScore >= 80) color = '#22c55e';
+  else if (finalScore >= 50) color = '#f59e0b';
+  circle.style.setProperty('--score-color', color);
+  circle.style.setProperty('--score-pct', `${finalScore}%`);
+
+  let msg = '';
+  let emoji = '';
+  if (finalScore === 100) { emoji = '🏆'; msg = `${playerName}, você ARRASOU! Nota perfeita! Você domina loops e condicionais!`; }
+  else if (finalScore >= 80) { emoji = '🌟'; msg = `Muito bem, ${playerName}! Você tem um ótimo domínio de JavaScript. Continue assim!`; }
+  else if (finalScore >= 60) { emoji = '💪'; msg = `Bom trabalho, ${playerName}! Você está no caminho certo. Revise os pontos que errou!`; }
+  else if (finalScore >= 40) { emoji = '📚'; msg = `${playerName}, você acertou algumas! Recomendo revisar os conceitos de loops e if/else.`; }
+  else { emoji = '🚀'; msg = `${playerName}, não desanime! Revise a matéria e tente de novo. Cada tentativa é uma chance de melhorar!`; }
+
+  document.getElementById('resultMessage').innerHTML = `<div class="text-3xl mb-2">${emoji}</div><p class="font-600 leading-relaxed">${msg}</p>`;
+  document.getElementById('progressBar').style.width = '100%';
+
+  if (finalScore >= 70) spawnConfetti();
+}
+
+function spawnConfetti() {
+  const container = document.getElementById('confettiContainer');
+  container.innerHTML = '';
+  const colors = ['#6366f1','#22c55e','#f59e0b','#ec4899','#06b6d4','#f43f5e'];
+  for (let i = 0; i < 60; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random() * 100 + '%';
+    piece.style.top = '-10px';
+    piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+    piece.style.animationDelay = Math.random() * 1.5 + 's';
+    piece.style.transform = `rotate(${Math.random()*360}deg)`;
+    container.appendChild(piece);
+  }
+}
+
+function restartQuiz() {
+  document.getElementById('screen-result').classList.add('hidden');
+  document.getElementById('screen-welcome').classList.remove('hidden');
+  document.getElementById('confettiContainer').innerHTML = '';
+}
+
+// Element SDK
+const defaultConfig = {
+  quiz_title: 'Quiz de JavaScript',
+  welcome_message: 'Teste seus conhecimentos!',
+  background_color: '#0f172a',
+  surface_color: 'rgba(255,255,255,0.06)',
+  text_color: '#ffffff',
+  primary_action_color: '#6366f1',
+  accent_color: '#a5b4fc',
+  font_family: 'Nunito',
+  font_size: 16
+};
+
+function applyConfig(config) {
+  const title = config.quiz_title || defaultConfig.quiz_title;
+  const subtitle = config.welcome_message || defaultConfig.welcome_message;
+  const bg = config.background_color || defaultConfig.background_color;
+  const text = config.text_color || defaultConfig.text_color;
+  const primary = config.primary_action_color || defaultConfig.primary_action_color;
+  const accent = config.accent_color || defaultConfig.accent_color;
+  const font = config.font_family || defaultConfig.font_family;
+  const size = config.font_size || defaultConfig.font_size;
+
+  document.getElementById('main-title').textContent = title;
+  document.getElementById('main-subtitle').textContent = subtitle;
+
+  document.body.style.background = `linear-gradient(135deg, ${bg} 0%, ${lighten(bg,10)} 40%, ${bg} 100%)`;
+  document.body.style.color = text;
+
+  document.querySelectorAll('.option-btn, .card-glass').forEach(el => {
+    el.style.borderColor = 'rgba(255,255,255,0.1)';
+  });
+
+  document.querySelectorAll('h1, h2, .text-white').forEach(el => el.style.color = text);
+
+  const allPrimaryBtns = [document.getElementById('btnStart'), document.getElementById('btnNext')];
+  allPrimaryBtns.forEach(b => { if(b) b.style.background = primary; });
+
+  document.querySelectorAll('.text-indigo-300').forEach(el => el.style.color = accent);
+
+  document.body.style.fontFamily = `${font}, Nunito, sans-serif`;
+
+  document.querySelectorAll('h1').forEach(el => el.style.fontSize = `${size * 2}px`);
+  document.querySelectorAll('h2').forEach(el => el.style.fontSize = `${size * 1.5}px`);
+  document.querySelectorAll('p, span, button, label').forEach(el => {
+    if (!el.closest('.score-circle')) el.style.fontSize = `${size}px`;
+  });
+}
+
+function lighten(hex, pct) {
+  const num = parseInt(hex.replace('#',''), 16);
+  const r = Math.min(255, (num >> 16) + pct);
+  const g = Math.min(255, ((num >> 8) & 0xff) + pct);
+  const b = Math.min(255, (num & 0xff) + pct);
+  return `rgb(${r},${g},${b})`;
+}
+
+if (window.elementSdk) {
+  window.elementSdk.init({
+    defaultConfig,
+    onConfigChange: async (config) => applyConfig(config),
+    mapToCapabilities: (config) => ({
+      recolorables: [
+        { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+        { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+        { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: (v) => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); } },
+        { get: () => config.accent_color || defaultConfig.accent_color, set: (v) => { config.accent_color = v; window.elementSdk.setConfig({ accent_color: v }); } },
+      ],
+      borderables: [],
+      fontEditable: { get: () => config.font_family || defaultConfig.font_family, set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+      fontSizeable: { get: () => config.font_size || defaultConfig.font_size, set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); } },
+    }),
+    mapToEditPanelValues: (config) => new Map([
+      ['quiz_title', config.quiz_title || defaultConfig.quiz_title],
+      ['welcome_message', config.welcome_message || defaultConfig.welcome_message],
+    ])
+  });
+}
+
+document.getElementById('nameInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') startQuiz();
+  document.getElementById('nameError').classList.add('hidden');
+});
+
+lucide.createIcons();
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9ea16d89305ef1bb',t:'MTc3NTgyMDcxNC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
